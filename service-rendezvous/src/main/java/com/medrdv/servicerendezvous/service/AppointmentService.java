@@ -2,7 +2,6 @@ package com.medrdv.servicerendezvous.service;
 
 import com.medrdv.servicerendezvous.client.PatientClient;
 import com.medrdv.servicerendezvous.dto.AppointmentEnrichedDTO;
-import com.medrdv.servicerendezvous.dto.NotificationEmailDto;
 import com.medrdv.servicerendezvous.entity.Appointment;
 import com.medrdv.servicerendezvous.exception.ServiceExterneIndisponibleException;
 import com.medrdv.servicerendezvous.publisher.NotificationPublisher;
@@ -88,7 +87,7 @@ public class AppointmentService {
         return appointmentRepository.save(appointment);
     }
 
-    // === MÉTHODE MODIFIÉE POUR PUBLIER APRÈS LE COMMIT AVEC DESIGN HTML ===
+    // === MÉTHODE MODIFIÉE POUR PUBLIER VERS KAFKA APRÈS LE COMMIT ===
     public Appointment updateStatut(Long id, String nouveauStatut) {
         Appointment appointment = getAppointmentById(id);
         appointment.setStatut(nouveauStatut);
@@ -109,17 +108,18 @@ public class AppointmentService {
                             "Cordialement,<br>" +
                             "<strong>L'équipe Med-RDV</strong>";
 
-            NotificationEmailDto emailDto = new NotificationEmailDto(
-                    "patient@email.com",
-                    "Confirmation de votre rendez-vous n°" + savedAppointment.getId(),
-                    htmlContent
-            );
-
             // Déclenchement APRÈS le commit
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    notificationPublisher.sendNotification(emailDto);
+                    // Appel à la nouvelle méthode Kafka
+                    notificationPublisher.envoyer(
+                            savedAppointment.getId(),
+                            savedAppointment.getIdempotencyKey(),
+                            "patient@email.com",
+                            "Confirmation de votre rendez-vous n°" + savedAppointment.getId(),
+                            htmlContent
+                    );
                 }
             });
         }
@@ -140,11 +140,11 @@ public class AppointmentService {
         AppointmentEnrichedDTO enriched = new AppointmentEnrichedDTO();
         enriched.setAppointment(appointment);
 
-        // ⚠️ Utilisation des méthodes TOLÉRANTES (cache + mode dégradé)
+        // Utilisation des méthodes TOLÉRANTES (cache + mode dégradé)
         enriched.setPatient(resilientClientService.getPatientSecuriseTolerant(appointment.getPatientId()));
         enriched.setDoctor(resilientClientService.getDoctorSecuriseTolerant(appointment.getDoctorId()));
 
-        // Pour le créneau, on garde la méthode stricte (ou on peut la rendre tolérante aussi)
+        // Pour le créneau, on garde la méthode stricte
         enriched.setAvailability(resilientClientService.getAvailabilitySecurise(appointment.getDoctorId(), appointment.getAvailabilityId()));
 
         try {
