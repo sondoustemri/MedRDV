@@ -8,10 +8,10 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -37,26 +37,23 @@ public class AppointmentController {
     @PostMapping
     public ResponseEntity<Appointment> createAppointment(
             @Valid @RequestBody AppointmentDTO dto,
-            // AJOUT DES VALIDATIONS SUR LE HEADER
             @NotNull(message = "La clé d'idempotence est obligatoire")
             @NotBlank(message = "La clé d'idempotence ne peut pas être vide")
             @Size(max = 255, message = "La clé d'idempotence est trop longue")
             @RequestHeader(value = "Idempotency-Key") String idempotencyKey) {
 
-        // Conversion du DTO vers l'entité Appointment
         Appointment appointment = new Appointment();
         appointment.setPatientId(dto.getPatientId());
         appointment.setDoctorId(dto.getDoctorId());
         appointment.setAvailabilityId(dto.getAvailabilityId());
         appointment.setMotif(dto.getMotif());
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(appointmentService.createAppointment(appointment, idempotencyKey));
-    }
+        Appointment saved = appointmentService.createAppointment(appointment, idempotencyKey);
 
-    @PatchMapping("/{id}/statut")
-    public ResponseEntity<Appointment> updateStatut(@PathVariable Long id, @RequestParam String statut) {
-        return ResponseEntity.ok(appointmentService.updateStatut(id, statut));
+        // V8 : 202 Accepted + Location (la confirmation arrive par événements)
+        return ResponseEntity.accepted()
+                .location(URI.create("/appointments/" + saved.getId()))
+                .body(saved);
     }
 
     @DeleteMapping("/{id}")
@@ -65,7 +62,7 @@ public class AppointmentController {
         return ResponseEntity.noContent().build();
     }
 
-    // === ENDPOINT ENRICHI ===
+    // === ENDPOINT ENRICHI (GET synchrone via OpenFeign, inchangé) ===
     @GetMapping("/{id}/enriched")
     public ResponseEntity<AppointmentEnrichedDTO> getEnrichedAppointment(@PathVariable Long id) {
         return ResponseEntity.ok(appointmentService.getEnrichedAppointment(id));

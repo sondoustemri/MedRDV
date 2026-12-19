@@ -24,12 +24,12 @@
     </properties>
 
     <modules>
+        <module>contrat-event</module>
         <module>service-patients</module>
         <module>eureka-server</module>
         <module>gateway-service</module>
         <module>config-server</module>
         <module>service-praticiens</module>
-        <module>service-rendezvous</module>
         <module>service-rendezvous</module>
         <module>service-notification</module>
     </modules>

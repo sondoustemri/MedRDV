@@ -1,4 +1,7 @@
 package com.medrdv.notification.dto;
 
-public class NotificationEmailDto {
-}
+public record NotificationEmailDto(
+        String destinataire,
+        String objet,
+        String contenu
+) {}

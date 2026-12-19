@@ -155,7 +155,7 @@ Pour implémenter cette communication asynchrone et l'envoi d'emails, nous avons
 *   **Dans `service-notification` :**
     `spring-boot-starter-mail` (pour l'envoi d'emails via JavaMailSender).
 * 
-###  Commandes Docker
+###  rendezVouss Docker
 
 **1. Lancer RabbitMQ :**
 
