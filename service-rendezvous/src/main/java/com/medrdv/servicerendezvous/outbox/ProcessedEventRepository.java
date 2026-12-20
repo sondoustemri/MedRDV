@@ -1,4 +1,7 @@
 package com.medrdv.servicerendezvous.outbox;
 
-public class ProcessedEventRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.UUID;
+
+public interface ProcessedEventRepository extends JpaRepository<ProcessedEvent, UUID> {
 }

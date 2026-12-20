@@ -10,8 +10,6 @@ import com.medrdv.servicerendezvous.repository.AppointmentRepository;
 import feign.FeignException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.List;
@@ -93,12 +91,8 @@ public class AppointmentService {
                 "EN_ATTENTE_PATIENT"
         );
 
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                rendezVousPublisher.publierRendezVousCree(idempotencyKey, payload);
-            }
-        });
+        // ✅ V8.1 : appel DIRECT dans la transaction (écriture outbox + effet métier dans la même tx)
+        rendezVousPublisher.publierRendezVousCree(idempotencyKey, payload);
 
         return saved;
     }
