@@ -2,10 +2,11 @@ package com.medrdv.servicerendezvous.service;
 
 import com.medrdv.contraevent.commun.RendezVousPayload;
 import com.medrdv.servicerendezvous.client.PatientClient;
-import com.medrdv.servicerendezvous.dto.AppointmentEnrichedDTO;
 import com.medrdv.servicerendezvous.entity.Appointment;
 import com.medrdv.servicerendezvous.exception.ServiceExterneIndisponibleException;
 import com.medrdv.servicerendezvous.publisher.RendezVousPublisher;
+import com.medrdv.servicerendezvous.read.AppointmentVue;
+import com.medrdv.servicerendezvous.read.AppointmentVueRepository;
 import com.medrdv.servicerendezvous.repository.AppointmentRepository;
 import feign.FeignException;
 import org.springframework.stereotype.Service;
@@ -19,15 +20,18 @@ import java.util.List;
 public class AppointmentService {
 
     private final AppointmentRepository appointmentRepository;
+    private final AppointmentVueRepository vueRepository;
     private final ResilientClientService resilientClientService;
     private final PatientClient patientClient;
     private final RendezVousPublisher rendezVousPublisher;
 
     public AppointmentService(AppointmentRepository appointmentRepository,
+                              AppointmentVueRepository vueRepository,
                               ResilientClientService resilientClientService,
                               PatientClient patientClient,
                               RendezVousPublisher rendezVousPublisher) {
         this.appointmentRepository = appointmentRepository;
+        this.vueRepository = vueRepository;
         this.resilientClientService = resilientClientService;
         this.patientClient = patientClient;
         this.rendezVousPublisher = rendezVousPublisher;
@@ -52,7 +56,6 @@ public class AppointmentService {
             throw new IllegalArgumentException("Opération déjà traitée.");
         }
 
-        // Vérifications Feign (lectures synchrones)
         try {
             resilientClientService.getPatientSecurise(appointment.getPatientId());
         } catch (ServiceExterneIndisponibleException e) { throw e; }
@@ -73,16 +76,30 @@ public class AppointmentService {
             throw new RuntimeException("Créneau introuvable ou n'appartient pas à ce docteur.");
         }
 
-        // Sauvegarde en EN_ATTENTE_PATIENT
         appointment.setStatut("EN_ATTENTE_PATIENT");
         appointment.setIdempotencyKey(idempotencyKey);
         Appointment saved = appointmentRepository.save(appointment);
 
-        // Payload initial
+        // ✅ V8.2 : naissance de la vue dans la même transaction
+        AppointmentVue vue = new AppointmentVue();
+        vue.setId(saved.getId());
+        vue.setPatientId(saved.getPatientId());
+        vue.setDoctorId(saved.getDoctorId());
+        vue.setAvailabilityId(saved.getAvailabilityId());
+        vue.setMotif(saved.getMotif());
+        vue.setStatut("EN_ATTENTE_PATIENT");
+        vue.setStatutRang(1);
+        vue.setDerniereMaj(Instant.now());
+        vueRepository.save(vue);
+
         RendezVousPayload payload = new RendezVousPayload(
                 saved.getId(),
                 saved.getPatientId(),
+                null,
+                null,
                 saved.getDoctorId(),
+                null,
+                null,
                 saved.getAvailabilityId(),
                 null,
                 saved.getMotif(),
@@ -90,8 +107,6 @@ public class AppointmentService {
                 null,
                 "EN_ATTENTE_PATIENT"
         );
-
-        // ✅ V8.1 : appel DIRECT dans la transaction (écriture outbox + effet métier dans la même tx)
         rendezVousPublisher.publierRendezVousCree(idempotencyKey, payload);
 
         return saved;
@@ -103,19 +118,10 @@ public class AppointmentService {
     }
 
     @Transactional(readOnly = true)
-    public AppointmentEnrichedDTO getEnrichedAppointment(Long id) {
-        Appointment appointment = getAppointmentById(id);
-        AppointmentEnrichedDTO enriched = new AppointmentEnrichedDTO();
-        enriched.setAppointment(appointment);
-        enriched.setPatient(resilientClientService.getPatientSecuriseTolerant(appointment.getPatientId()));
-        enriched.setDoctor(resilientClientService.getDoctorSecuriseTolerant(appointment.getDoctorId()));
-        enriched.setAvailability(resilientClientService.getAvailabilitySecurise(
-                appointment.getDoctorId(), appointment.getAvailabilityId()));
-        try {
-            enriched.setMedicalRecord(patientClient.getMedicalRecordByPatientId(appointment.getPatientId()));
-        } catch (Exception e) {
-            enriched.setMedicalRecord(null);
-        }
-        return enriched;
+    public AppointmentVue getVueById(Long id) {
+        return vueRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Vue introuvable pour RDV " + id));
     }
+
+
 }

@@ -58,7 +58,8 @@ public class PatientSagaService {
         if (patientOpt.isPresent() && patientOpt.get().getEmail() != null
                 && !patientOpt.get().getEmail().isBlank()) {
             Patient p = patientOpt.get();
-            var enrichi = event.rendezVous().avecEmailPatient(p.getEmail())
+            var enrichi = event.rendezVous()
+                    .avecPatient(p.getNom(), p.getEmail())
                     .avecStatut("EN_ATTENTE_CRENEAU");
             var evt = RendezVousPatientValideEvent.depuis(env, enrichi);
             ecrireOutbox(evt.eventId(), event.rendezVous().id().toString(),

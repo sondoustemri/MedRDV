@@ -5,26 +5,45 @@ import java.math.BigDecimal;
 public record RendezVousPayload(
         Long id,
         Long patientId,
-        Long doctorId,
-        Long availabilityId,
+        String patientNom,
         String emailPatient,
+        Long doctorId,
+        String doctorNom,
+        String doctorSpecialite,
+        Long availabilityId,
+        String dateHeure,
         String motif,
         String dateRendezVous,
         BigDecimal prixTotal,
         String statut
 ) {
-    public RendezVousPayload avecEmailPatient(String email) {
-        return new RendezVousPayload(id, patientId, doctorId, availabilityId,
-                email, motif, dateRendezVous, prixTotal, statut);
+    public RendezVousPayload avecPatient(String nom, String email) {
+        return new RendezVousPayload(id, patientId, nom, email,
+                doctorId, doctorNom, doctorSpecialite,
+                availabilityId, dateHeure, motif, dateRendezVous, prixTotal, statut);
+    }
+
+    public RendezVousPayload avecDoctor(String nom, String specialite) {
+        return new RendezVousPayload(id, patientId, patientNom, emailPatient,
+                doctorId, nom, specialite,
+                availabilityId, dateHeure, motif, dateRendezVous, prixTotal, statut);
+    }
+
+    public RendezVousPayload avecDateHeure(String dateHeure) {
+        return new RendezVousPayload(id, patientId, patientNom, emailPatient,
+                doctorId, doctorNom, doctorSpecialite,
+                availabilityId, dateHeure, motif, dateRendezVous, prixTotal, statut);
     }
 
     public RendezVousPayload avecPrixTotal(BigDecimal total) {
-        return new RendezVousPayload(id, patientId, doctorId, availabilityId,
-                emailPatient, motif, dateRendezVous, total, statut);
+        return new RendezVousPayload(id, patientId, patientNom, emailPatient,
+                doctorId, doctorNom, doctorSpecialite,
+                availabilityId, dateHeure, motif, dateRendezVous, total, statut);
     }
 
-    public RendezVousPayload avecStatut(String nouveauStatut) {
-        return new RendezVousPayload(id, patientId, doctorId, availabilityId,
-                emailPatient, motif, dateRendezVous, prixTotal, nouveauStatut);
+    public RendezVousPayload avecStatut(String s) {
+        return new RendezVousPayload(id, patientId, patientNom, emailPatient,
+                doctorId, doctorNom, doctorSpecialite,
+                availabilityId, dateHeure, motif, dateRendezVous, prixTotal, s);
     }
 }

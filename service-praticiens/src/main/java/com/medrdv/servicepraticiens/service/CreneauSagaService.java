@@ -8,7 +8,11 @@ import com.medrdv.contraevent.creneau.RendezVousCreneauRefuseEvent;
 import com.medrdv.contraevent.creneau.RendezVousCreneauReserveEvent;
 import com.medrdv.contraevent.patient.RendezVousPatientValideEvent;
 import com.medrdv.contraevent.rendezvous.RendezVousAnnuleEvent;
+import com.medrdv.servicepraticiens.entity.Availability;
+import com.medrdv.servicepraticiens.entity.Doctor;
 import com.medrdv.servicepraticiens.outbox.*;
+import com.medrdv.servicepraticiens.repository.AvailabilityRepository;
+import com.medrdv.servicepraticiens.repository.DoctorRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -25,17 +29,23 @@ public class CreneauSagaService {
     private final OutboxEventRepository outboxRepo;
     private final OutboxPublisher outboxPublisher;
     private final ObjectMapper objectMapper;
+    private final DoctorRepository doctorRepository;
+    private final AvailabilityRepository availabilityRepository;
 
     public CreneauSagaService(CreneauService creneauService,
                               ProcessedEventRepository processedRepo,
                               OutboxEventRepository outboxRepo,
                               OutboxPublisher outboxPublisher,
-                              ObjectMapper objectMapper) {
+                              ObjectMapper objectMapper,
+                              DoctorRepository doctorRepository,
+                              AvailabilityRepository availabilityRepository) {
         this.creneauService = creneauService;
         this.processedRepo = processedRepo;
         this.outboxRepo = outboxRepo;
         this.outboxPublisher = outboxPublisher;
         this.objectMapper = objectMapper;
+        this.doctorRepository = doctorRepository;
+        this.availabilityRepository = availabilityRepository;
     }
 
     @Transactional
@@ -52,12 +62,22 @@ public class CreneauSagaService {
 
         try {
             RendezVousPayload enrichi = creneauService.reserverCreneau(event.rendezVous());
+
+            // V8.2 : enrichissement avec les infos du docteur et du créneau
+            Doctor doctor = doctorRepository.findById(event.rendezVous().doctorId()).orElseThrow();
+            Availability avail = availabilityRepository.findById(event.rendezVous().availabilityId()).orElseThrow();
+
+            enrichi = enrichi
+                    .avecDoctor(doctor.getNom(), doctor.getSpecialite())
+                    .avecDateHeure(avail.getDateHeure().toString());
+
             RendezVousCreneauReserveEvent evt = RendezVousCreneauReserveEvent.depuis(env, enrichi);
             ecrireOutbox(evt.eventId(), event.rendezVous().id().toString(),
                     "rendezvous.creneau.reserve", evt);
 
             System.out.println("✅ [praticiens] creneau.reserve écrit en outbox — appointmentId="
                     + event.rendezVous().id());
+
         } catch (Exception e) {
             RendezVousCreneauRefuseEvent evt = RendezVousCreneauRefuseEvent.depuis(
                     env, event.rendezVous(), e.getMessage());

@@ -1,8 +1,9 @@
 package com.medrdv.servicerendezvous.controller;
 
 import com.medrdv.servicerendezvous.dto.AppointmentDTO;
-import com.medrdv.servicerendezvous.dto.AppointmentEnrichedDTO;
 import com.medrdv.servicerendezvous.entity.Appointment;
+import com.medrdv.servicerendezvous.read.AppointmentVue;
+import com.medrdv.servicerendezvous.read.AppointmentVueRepository;
 import com.medrdv.servicerendezvous.service.AppointmentService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -19,27 +20,37 @@ import java.util.List;
 public class AppointmentController {
 
     private final AppointmentService appointmentService;
+    private final AppointmentVueRepository vueRepo;
 
-    public AppointmentController(AppointmentService appointmentService) {
+    public AppointmentController(AppointmentService appointmentService,
+                                 AppointmentVueRepository vueRepo) {
         this.appointmentService = appointmentService;
+        this.vueRepo = vueRepo;
     }
 
     @GetMapping
-    public ResponseEntity<List<Appointment>> getAllAppointments() {
-        return ResponseEntity.ok(appointmentService.getAllAppointments());
+    public ResponseEntity<List<AppointmentVue>> getAll() {
+        return ResponseEntity.ok(vueRepo.findAll());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Appointment> getAppointmentById(@PathVariable Long id) {
-        return ResponseEntity.ok(appointmentService.getAppointmentById(id));
+    public ResponseEntity<AppointmentVue> getById(@PathVariable Long id) {
+        return vueRepo.findById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{id}/enriched")
+    public ResponseEntity<AppointmentVue> getEnriched(@PathVariable Long id) {
+        return vueRepo.findById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping
     public ResponseEntity<Appointment> createAppointment(
             @Valid @RequestBody AppointmentDTO dto,
-            @NotNull(message = "La clé d'idempotence est obligatoire")
-            @NotBlank(message = "La clé d'idempotence ne peut pas être vide")
-            @Size(max = 255, message = "La clé d'idempotence est trop longue")
+            @NotNull @NotBlank @Size(max = 255)
             @RequestHeader(value = "Idempotency-Key") String idempotencyKey) {
 
         Appointment appointment = new Appointment();
@@ -50,7 +61,6 @@ public class AppointmentController {
 
         Appointment saved = appointmentService.createAppointment(appointment, idempotencyKey);
 
-        // V8 : 202 Accepted + Location (la confirmation arrive par événements)
         return ResponseEntity.accepted()
                 .location(URI.create("/appointments/" + saved.getId()))
                 .body(saved);
@@ -60,11 +70,5 @@ public class AppointmentController {
     public ResponseEntity<Void> deleteAppointment(@PathVariable Long id) {
         appointmentService.deleteAppointment(id);
         return ResponseEntity.noContent().build();
-    }
-
-    // === ENDPOINT ENRICHI (GET synchrone via OpenFeign, inchangé) ===
-    @GetMapping("/{id}/enriched")
-    public ResponseEntity<AppointmentEnrichedDTO> getEnrichedAppointment(@PathVariable Long id) {
-        return ResponseEntity.ok(appointmentService.getEnrichedAppointment(id));
     }
 }

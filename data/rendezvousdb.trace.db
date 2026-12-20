@@ -1,0 +1,5 @@
+2026-12-20 01:32:07.160267+01:00 jdbc[13]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Erreur de syntaxe dans l'instruction SQL "SELECT id, patient_nom, doctor_nom, doctor_specialite, date_heure, statut\000d\000aFROM APPOINTMENT_VUE WHERE ID = [*]<id>"; attendu "ALL (, ANY (, SOME ("
+Syntax error in SQL statement "SELECT id, patient_nom, doctor_nom, doctor_specialite, date_heure, statut\000d\000aFROM APPOINTMENT_VUE WHERE ID = [*]<id>"; expected "ALL (, ANY (, SOME ("; SQL statement:
+SELECT id, patient_nom, doctor_nom, doctor_specialite, date_heure, statut
+FROM APPOINTMENT_VUE WHERE ID = <id> [42001-232]
